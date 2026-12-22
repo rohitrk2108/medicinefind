@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from datetime import timedelta
 
 from flask import Flask, jsonify, render_template, request
@@ -108,8 +109,14 @@ def create_app(test_config: dict | None = None) -> Flask:
     return app
 
 
-app = create_app()
+app = (
+    None
+    if os.getenv("MEDFIND_TESTING_NO_AUTO_APP") == "1"
+    else create_app()
+)
 
 
 if __name__ == "__main__":
+    if app is None:
+        app = create_app()
     app.run(host="127.0.0.1", port=5000, debug=Config.DEBUG)

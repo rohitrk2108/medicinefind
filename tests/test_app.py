@@ -12,6 +12,8 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+os.environ["MEDFIND_TESTING_NO_AUTO_APP"] = "1"
+
 from app import create_app
 from database.db import db_session, dispose_db
 from models.inventory import PharmacyInventory
