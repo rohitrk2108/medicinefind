@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import logging
+import time
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from sqlalchemy import create_engine, event, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import DeclarativeBase, scoped_session, sessionmaker
 
 logger = logging.getLogger(__name__)
@@ -57,23 +59,41 @@ def init_db(app, override_uri: str | None = None, seed: bool = True):
         ACTIVE_DB_DETAILS = "SQLite local development database (DB_BACKEND=sqlite)"
     else:
         mysql_uri = app.config["MYSQL_URI"]
-        try:
-            test_engine = create_engine(
-                mysql_uri,
-                pool_pre_ping=True,
-                pool_recycle=1800,
-                connect_args={"connect_timeout": 4},
-            )
-            with test_engine.connect() as conn:
-                conn.execute(text("SELECT 1"))
-            _engine = test_engine
-            engine_uri = mysql_uri
-            ACTIVE_DB_MODE = "mysql"
-            ACTIVE_DB_DETAILS = (
-                f"MySQL ({app.config['DB_HOST']}:{app.config['DB_PORT']}/"
-                f"{app.config['DB_NAME']})"
-            )
-        except Exception as exc:
+        max_attempts = 6 if app.config.get("IS_RAILWAY") else 1
+        last_exc = None
+        for attempt in range(1, max_attempts + 1):
+            try:
+                test_engine = create_engine(
+                    mysql_uri,
+                    pool_pre_ping=True,
+                    pool_recycle=1800,
+                    connect_args={"connect_timeout": 5},
+                )
+                with test_engine.connect() as conn:
+                    conn.execute(text("SELECT 1"))
+                _engine = test_engine
+                engine_uri = mysql_uri
+                ACTIVE_DB_MODE = "mysql"
+                ACTIVE_DB_DETAILS = (
+                    "MySQL (Railway managed database)"
+                    if app.config.get("MYSQL_URL") or app.config.get("IS_RAILWAY")
+                    else f"MySQL ({app.config['DB_HOST']}:{app.config['DB_PORT']}/{app.config['DB_NAME']})"
+                )
+                last_exc = None
+                break
+            except Exception as exc:
+                last_exc = exc
+                if attempt < max_attempts:
+                    logger.warning(
+                        "MySQL connection attempt %d/%d failed (%s); retrying...",
+                        attempt,
+                        max_attempts,
+                        exc,
+                    )
+                    time.sleep(2)
+
+        if last_exc is not None:
+            exc = last_exc
             if not app.config.get("ALLOW_SQLITE_DEV_FALLBACK", True):
                 raise RuntimeError(
                     f"Unable to connect to MySQL database ({exc}). "
@@ -370,4 +390,7 @@ def seed_demo_data() -> None:
             )
         )
 
-    db_session.commit()
+    try:
+        db_session.commit()
+    except IntegrityError:
+        db_session.rollback()

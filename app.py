@@ -7,6 +7,7 @@ import os
 from datetime import timedelta
 
 from flask import Flask, jsonify, render_template, request
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config import Config
 from database.db import db_session, get_db_status, init_db
@@ -32,6 +33,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         template_folder="templates",
         static_folder="static",
     )
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
     app.config.from_object(Config)
     app.config["MYSQL_URI"] = Config.get_mysql_uri()
     app.config["SQLITE_URI"] = Config.get_sqlite_uri()
@@ -106,6 +108,10 @@ def create_app(test_config: dict | None = None) -> Flask:
             500,
         )
 
+    @app.get("/health")
+    def _health():
+        return jsonify({"status": "ok", "db": get_db_status()["mode"]}), 200
+
     return app
 
 
@@ -119,4 +125,6 @@ app = (
 if __name__ == "__main__":
     if app is None:
         app = create_app()
-    app.run(host="127.0.0.1", port=5000, debug=Config.DEBUG)
+    port = int(os.getenv("PORT", "5000"))
+    host = "0.0.0.0" if os.getenv("PORT") else "127.0.0.1"
+    app.run(host=host, port=port, debug=Config.DEBUG)
