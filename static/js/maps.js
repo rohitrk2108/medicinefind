@@ -8,15 +8,51 @@
   "use strict";
 
   let googleScriptPromise = null;
+  let placesAttached = false;
+
+  function attachGooglePlacesToInputs(maps) {
+    if (placesAttached || !maps.places || !maps.places.Autocomplete) return;
+    placesAttached = true;
+
+    const modalInput = document.getElementById("modal-manual-location");
+    const nearbyInput = document.getElementById("nearby-location-input");
+
+    [modalInput, nearbyInput].forEach((inputEl) => {
+      if (!inputEl) return;
+      const ac = new maps.places.Autocomplete(inputEl, {
+        fields: ["formatted_address", "geometry", "name"]
+      });
+      ac.addListener("place_changed", () => {
+        const place = ac.getPlace();
+        if (!place || !place.geometry || !place.geometry.location) return;
+        const loc = {
+          lat: Number(place.geometry.location.lat().toFixed(6)),
+          lng: Number(place.geometry.location.lng().toFixed(6)),
+          label: place.name || place.formatted_address || inputEl.value,
+          manualQuery: place.formatted_address || inputEl.value
+        };
+        if (window.MedFind && window.MedFind.saveLocation) {
+          window.MedFind.saveLocation(loc);
+        }
+      });
+    });
+  }
 
   function loadGoogleMapsApi(apiKey) {
     if (window.google && window.google.maps) {
+      attachGooglePlacesToInputs(window.google.maps);
       return Promise.resolve(window.google.maps);
     }
     if (googleScriptPromise) return googleScriptPromise;
     googleScriptPromise = new Promise((resolve, reject) => {
       const cbName = "__medfindGoogleMapsReady";
-      window[cbName] = () => resolve(window.google.maps);
+      window.gm_authFailure = () => {
+        reject(new Error("Google Maps API key authentication failed."));
+      };
+      window[cbName] = () => {
+        attachGooglePlacesToInputs(window.google.maps);
+        resolve(window.google.maps);
+      };
       const script = document.createElement("script");
       script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(
         apiKey
@@ -439,6 +475,26 @@
       }
     }
 
+    function updateGoogleDrawer(pharmacy, routeInfoHtml = "") {
+      if (!drawer || !pharmacy) return;
+      drawer.innerHTML = `
+        <strong>${window.MedFind.escapeHtml(pharmacy.pharmacy_name)}</strong>
+        <div style="font-size:0.84rem; color:var(--text-secondary);">
+          ${window.MedFind.escapeHtml(pharmacy.address)}, ${window.MedFind.escapeHtml(pharmacy.city)} - ${window.MedFind.escapeHtml(pharmacy.pincode)}
+        </div>
+        <div style="font-size:0.82rem; color:var(--text-secondary); margin-top:0.2rem;">
+          Phone: <strong>${window.MedFind.escapeHtml(pharmacy.phone)}</strong>
+          ${pharmacy.distance_km !== null && pharmacy.distance_km !== undefined ? ` &bull; ${pharmacy.distance_km} km away` : ""}
+        </div>
+        ${routeInfoHtml}
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-top:0.55rem;">
+          <a href="${window.MedFind.escapeHtml(pharmacy.google_maps_url)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Google Maps Directions</a>
+          <a href="tel:${window.MedFind.escapeHtml(pharmacy.phone)}" class="btn btn-soft-green btn-sm">Call Pharmacy</a>
+          <a href="/pharmacy/${pharmacy.id}" class="btn btn-outline btn-sm">Store Profile</a>
+        </div>
+      `;
+    }
+
     return {
       setData(newPharmacies, newCenter) {
         latestPharmacies = newPharmacies || [];
@@ -454,6 +510,7 @@
           fallback.focusPharmacy(pharmacy, drawRoute);
           return;
         }
+        updateGoogleDrawer(pharmacy);
         if (pharmacy.latitude !== null && pharmacy.longitude !== null) {
           const dest = { lat: Number(pharmacy.latitude), lng: Number(pharmacy.longitude) };
           gMap.panTo(dest);
@@ -468,26 +525,26 @@
               (result, status) => {
                 if (status === "OK") {
                   gDirectionsRenderer.setDirections(result);
+                  const leg = result.routes?.[0]?.legs?.[0];
+                  if (leg) {
+                    updateGoogleDrawer(
+                      pharmacy,
+                      `<div class="alert alert-info" style="margin:0.55rem 0; padding:0.5rem 0.75rem; font-size:0.82rem;">
+                        Driving Route: <strong>${window.MedFind.escapeHtml(leg.distance.text)}</strong> (${window.MedFind.escapeHtml(leg.duration.text)})
+                      </div>`
+                    );
+                  }
                 }
               }
             );
           }
-        }
-        if (drawer) {
-          drawer.innerHTML = `
-            <strong>${window.MedFind.escapeHtml(pharmacy.pharmacy_name)}</strong>
-            <div style="font-size:0.84rem; color:var(--text-secondary);">${window.MedFind.escapeHtml(pharmacy.address)}</div>
-            <div style="display:flex; gap:0.5rem; margin-top:0.5rem;">
-              <a href="${window.MedFind.escapeHtml(pharmacy.google_maps_url)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Google Maps Directions</a>
-              <a href="tel:${window.MedFind.escapeHtml(pharmacy.phone)}" class="btn btn-soft-green btn-sm">Call Pharmacy</a>
-            </div>
-          `;
         }
       },
       resetView() {
         if (!gMap) {
           fallback.resetView();
         } else {
+          if (gDirectionsRenderer) gDirectionsRenderer.set("directions", null);
           renderGoogleMarkers();
         }
       }

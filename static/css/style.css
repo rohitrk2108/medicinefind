@@ -896,6 +896,11 @@ img {
   display: flex;
 }
 
+/* Ensure Google Places Autocomplete dropdown appears above modals */
+.pac-container {
+  z-index: 3500 !important;
+}
+
 .modal-dialog {
   width: 100%;
   max-width: 520px;
