@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% block title %}Pharmacy Partner Dashboard — MedFind{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="dashboard-shell">
+  <div class="container">
+    <div class="dash-header">
+      <div>
+        <h1 id="pharm-dash-title">Pharmacy Portal</h1>
+        <p id="pharm-dash-subtitle">Loading your pharmacy profile and reported inventory...</p>
+      </div>
+      <div style="display:flex; gap:0.6rem; flex-wrap:wrap; align-items:center;">
+        <span id="pharm-approval-badge" class="badge badge-pending">Checking Status...</span>
+        <button type="button" class="btn btn-primary btn-sm" id="open-add-inv-btn">+ Add Medicine to Inventory</button>
+      </div>
+    </div>
+
+    <div id="pharm-status-alert" style="display:none;"></div>
+
+    <!-- KPI Cards -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Total Medicines Listed</div>
+        <div class="kpi-value blue" id="kpi-total-meds">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Available Medicines</div>
+        <div class="kpi-value green" id="kpi-avail-meds">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Low-Stock (1-10)</div>
+        <div class="kpi-value amber" id="kpi-low-meds">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Out-of-Stock (0)</div>
+        <div class="kpi-value red" id="kpi-out-meds">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Unconfirmed / Stale</div>
+        <div class="kpi-value" id="kpi-unconfirmed-meds">0</div>
+      </div>
+    </div>
+
+    <div class="dash-tabs">
+      <button type="button" class="dash-tab-btn active" data-dash-tab="inv-panel">Inventory Management</button>
+      <button type="button" class="dash-tab-btn" data-dash-tab="updates-panel">Recent Updates &amp; Logs</button>
+      <button type="button" class="dash-tab-btn" data-dash-tab="profile-panel">Pharmacy Profile</button>
+    </div>
+
+    <!-- Panel 1: Inventory Table -->
+    <div class="dash-panel active" id="inv-panel">
+      <div class="card">
+        <div class="section-toolbar">
+          <h2 style="margin:0; font-size:1.15rem;">Your Pharmacy Inventory</h2>
+          <input type="text" id="pharm-inv-search" class="form-control" style="max-width:290px;" placeholder="Search your stocked medicines...">
+        </div>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Medicine</th>
+                <th>Brand / Generic</th>
+                <th>Category</th>
+                <th>Quantity</th>
+                <th>Price (&#8377;)</th>
+                <th>Status</th>
+                <th>Last Updated</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="pharm-inv-tbody">
+              <tr><td colspan="8" style="text-align:center;">Loading inventory...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Panel 2: Recent Updates -->
+    <div class="dash-panel" id="updates-panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2 style="margin:0 0 0.85rem; font-size:1.1rem;">Recent Inventory Updates</h2>
+          <div id="pharm-recent-updates">No recent updates yet.</div>
+        </div>
+        <div class="card">
+          <h2 style="margin:0 0 0.85rem; font-size:1.1rem;">Administrator Verification Logs</h2>
+          <div id="pharm-approval-logs">No logs recorded yet.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Panel 3: Pharmacy Profile Editor -->
+    <div class="dash-panel" id="profile-panel">
+      <div class="card" style="max-width:740px;">
+        <h2 style="margin:0 0 0.9rem; font-size:1.15rem;">Update Pharmacy Details</h2>
+        <div id="pharm-profile-alert" style="display:none;"></div>
+        <form id="pharm-profile-form">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="pp-name">Pharmacy Name</label>
+              <input type="text" id="pp-name" class="form-control" required>
+            </div>
+            <div class="form-group">
+              <label for="pp-phone">Contact Phone</label>
+              <input type="tel" id="pp-phone" class="form-control" required>
+            </div>
+            <div class="form-group full">
+              <label for="pp-address">Address</label>
+              <input type="text" id="pp-address" class="form-control" required>
+            </div>
+            <div class="form-group">
+              <label for="pp-city">City</label>
+              <input type="text" id="pp-city" class="form-control" required>
+            </div>
+            <div class="form-group">
+              <label for="pp-pincode">PIN Code</label>
+              <input type="text" id="pp-pincode" class="form-control" required>
+            </div>
+            <div class="form-group">
+              <label for="pp-lat">Latitude</label>
+              <input type="text" id="pp-lat" class="form-control">
+            </div>
+            <div class="form-group">
+              <label for="pp-lng">Longitude</label>
+              <input type="text" id="pp-lng" class="form-control">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-success">Save Pharmacy Details</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Add / Edit Inventory Modal -->
+<div class="modal-backdrop" id="inv-modal" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3 id="inv-modal-title">Add Medicine to Inventory</h3>
+      <button type="button" class="modal-close" data-close-modal="inv-modal">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div id="inv-modal-alert" style="display:none;"></div>
+      <form id="inv-modal-form">
+        <input type="hidden" id="inv-edit-id" value="">
+
+        <div id="inv-select-med-wrap">
+          <div class="form-group">
+            <label for="inv-medicine-select">Select Medicine from Catalog</label>
+            <select id="inv-medicine-select" class="form-control">
+              <option value="">-- Choose an existing medicine --</option>
+              <option value="__new__">+ Add a New Medicine to Catalog</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="inv-new-med-fields" style="display:none; background:#f8fafc; padding:0.9rem; border-radius:8px; margin-bottom:0.9rem; border:1px solid var(--border-subtle);">
+          <div class="form-group">
+            <label for="new-med-name">Medicine Name *</label>
+            <input type="text" id="new-med-name" class="form-control" placeholder="e.g., Azithromycin 250mg">
+          </div>
+          <div class="form-group">
+            <label for="new-med-brand">Brand Name *</label>
+            <input type="text" id="new-med-brand" class="form-control" placeholder="e.g., Azee 250">
+          </div>
+          <div class="form-group">
+            <label for="new-med-generic">Generic Name</label>
+            <input type="text" id="new-med-generic" class="form-control" placeholder="e.g., Azithromycin">
+          </div>
+          <div class="form-group">
+            <label for="new-med-category">Category</label>
+            <input type="text" id="new-med-category" class="form-control" placeholder="e.g., Antibiotic">
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="new-med-desc">Brief Neutral Description</label>
+            <textarea id="new-med-desc" class="form-control" rows="2" placeholder="Pack size / formulation description..."></textarea>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="inv-quantity">Quantity in Stock *</label>
+            <input type="number" min="0" step="1" id="inv-quantity" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label for="inv-price">Unit / Pack Price (&#8377;)</label>
+            <input type="number" min="0" step="0.01" id="inv-price" class="form-control" placeholder="e.g., 32.00">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label style="display:flex; align-items:center; gap:0.5rem; font-weight:500; cursor:pointer;">
+            <input type="checkbox" id="inv-confirm-stock" checked>
+            Confirm physical shelf stock is verified right now
+          </label>
+          <small style="color:var(--text-muted);">
+            Rules: &gt;10 = In Stock, 1–10 = Low Stock, 0 = Out of Stock, Unchecked = Availability Not Confirmed.
+          </small>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:0.5rem; margin-top:1rem;">
+          <button type="button" class="btn btn-outline" data-close-modal="inv-modal">Cancel</button>
+          <button type="submit" class="btn btn-success" id="inv-save-btn">Save Inventory</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

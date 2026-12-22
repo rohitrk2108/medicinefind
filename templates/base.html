@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}MedFind — Medicine Availability &amp; Nearby Pharmacy Finder{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/logo.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block extra_css %}{% endblock %}
+</head>
+<body data-user-role="{{ current_user.role if current_user else '' }}">
+  {% if db_status.is_fallback %}
+  <div class="dev-env-bar" role="status">
+    <strong>Development Database Mode:</strong> {{ db_status.details }} — Configure MySQL credentials in <code>.env</code> and run <code>database/schema.sql</code> for production MySQL Server.
+  </div>
+  {% endif %}
+
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <a href="{{ url_for('user.index_page') }}" class="brand-link">
+        <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="MedFind Logo">
+        <span>
+          MedFind
+          <span class="brand-tagline-mini">Find Medicines. Find Pharmacies. Save Time.</span>
+        </span>
+      </a>
+
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Toggle navigation">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M4 6h16M4 12h16M4 18h16"/>
+        </svg>
+      </button>
+
+      <div class="nav-menu-collapse" id="nav-menu" style="display: flex; align-items: center; gap: 1rem; flex: 1; justify-content: flex-end;">
+        <ul class="nav-links">
+          <li><a href="{{ url_for('user.index_page') }}" class="{% if request.endpoint == 'user.index_page' %}active{% endif %}">Home</a></li>
+          <li><a href="{{ url_for('medicine.medicine_search_page') }}" class="{% if request.endpoint == 'medicine.medicine_search_page' %}active{% endif %}">Find Medicines</a></li>
+          <li><a href="{{ url_for('pharmacy.pharmacies_finder_page') }}" class="{% if request.endpoint in ('pharmacy.pharmacies_finder_page', 'pharmacy.pharmacy_detail_page') %}active{% endif %}">Nearby Pharmacies</a></li>
+          <li><a href="{{ url_for('user.about_page') }}" class="{% if request.endpoint == 'user.about_page' %}active{% endif %}">About Us</a></li>
+          <li><a href="{{ url_for('user.contact_page') }}" class="{% if request.endpoint == 'user.contact_page' %}active{% endif %}">Contact</a></li>
+        </ul>
+
+        <div class="nav-actions">
+          {% if current_user %}
+            <span class="nav-user-pill">{{ current_user.full_name.split(' ')[0] }} ({{ current_user.role|capitalize }})</span>
+            {% if current_user.role == 'admin' %}
+              <a href="{{ url_for('admin.admin_dashboard_page') }}" class="btn btn-soft-blue btn-sm">Admin Dashboard</a>
+            {% elif current_user.role == 'pharmacy' %}
+              <a href="{{ url_for('pharmacy.pharmacy_dashboard_page') }}" class="btn btn-soft-blue btn-sm">Pharmacy Portal</a>
+            {% else %}
+              <a href="{{ url_for('user.user_dashboard_page') }}" class="btn btn-soft-blue btn-sm">Dashboard</a>
+            {% endif %}
+            <button type="button" class="btn btn-outline btn-sm" id="global-logout-btn">Logout</button>
+          {% else %}
+            <a href="{{ url_for('auth.login_page') }}" class="btn btn-outline btn-sm">Login</a>
+            <a href="{{ url_for('auth.register_page') }}" class="btn btn-primary btn-sm">Register</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-content">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <div style="display:flex; align-items:center; gap:0.6rem; margin-bottom:0.75rem;">
+            <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="MedFind" style="width:32px; height:32px;">
+            <strong style="color:#fff; font-size:1.15rem;">MedFind</strong>
+          </div>
+          <p style="font-size:0.88rem; margin:0 0 0.75rem; color:#cbd5e1;">
+            Find Medicines. Find Pharmacies. Save Time. Connecting patients with verified local pharmacies to check reported stock and pricing before traveling.
+          </p>
+          <span style="font-size:0.8rem; color:#94a3b8;">Sample pharmacy and medicine records are clearly marked as demonstration data.</span>
+        </div>
+
+        <div>
+          <h4>Platform</h4>
+          <ul class="footer-links">
+            <li><a href="{{ url_for('user.index_page') }}">Home</a></li>
+            <li><a href="{{ url_for('medicine.medicine_search_page') }}">Find Medicines</a></li>
+            <li><a href="{{ url_for('pharmacy.pharmacies_finder_page') }}">Nearby Pharmacies</a></li>
+            <li><a href="{{ url_for('auth.register_page', type='pharmacy') }}">Register Your Pharmacy</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h4>Legal &amp; Trust</h4>
+          <ul class="footer-links">
+            <li><a href="{{ url_for('user.about_page') }}">About the Platform</a></li>
+            <li><a href="{{ url_for('user.privacy_page') }}">Privacy Policy</a></li>
+            <li><a href="{{ url_for('user.terms_page') }}">Terms &amp; Conditions</a></li>
+            <li><a href="{{ url_for('user.disclaimer_page') }}">Medical Disclaimer</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h4>Contact Information</h4>
+          <ul class="footer-links">
+            <li><a href="{{ url_for('user.contact_page') }}">Support Desk: support@medfind.demo</a></li>
+            <li><span style="font-size:0.88rem;">Helpline: +91 80 4000 9000</span></li>
+            <li><span style="font-size:0.88rem;">MG Road, Bengaluru 560001</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="disclaimer-strip">
+        <strong>Important Medical Disclaimer:</strong> MedFind displays pharmacy-reported inventory availability and catalog descriptions for informational convenience only. It does not provide medical advice, diagnosis, prescriptions, or treatment recommendations. Always consult a qualified healthcare professional and contact the pharmacy directly to confirm availability before visiting.
+      </div>
+
+      <div class="footer-bottom">
+        <span>&copy; 2026 MedFind Healthcare Platform. Built with Flask, SQLAlchemy &amp; MySQL.</span>
+        <span>All stock entries reflect pharmacy-reported updates.</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Shared Location Selection Modal -->
+  <div class="modal-backdrop" id="location-modal" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3>Select Your Location</h3>
+        <button type="button" class="modal-close" data-close-modal="location-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin-top:0; color:var(--text-secondary); font-size:0.92rem;">
+          Allow browser location access for accurate distance calculations, or enter your city, locality, or PIN code manually.
+        </p>
+        <button type="button" class="btn btn-primary" style="width:100%; margin-bottom:1rem;" id="modal-use-gps-btn">
+          Use My Current GPS Location
+        </button>
+        <div class="form-group">
+          <label for="modal-manual-location">Or Enter City, Locality, or PIN Code</label>
+          <input type="text" id="modal-manual-location" class="form-control" placeholder="e.g., Indiranagar, Koramangala, 560038">
+        </div>
+        <div style="display:flex; gap:0.45rem; flex-wrap:wrap; margin-bottom:1rem;">
+          <button type="button" class="chip-btn quick-loc-chip" data-loc="Indiranagar">Indiranagar (560038)</button>
+          <button type="button" class="chip-btn quick-loc-chip" data-loc="Koramangala">Koramangala (560034)</button>
+          <button type="button" class="chip-btn quick-loc-chip" data-loc="Jayanagar">Jayanagar (560011)</button>
+          <button type="button" class="chip-btn quick-loc-chip" data-loc="Whitefield">Whitefield (560066)</button>
+          <button type="button" class="chip-btn quick-loc-chip" data-loc="Malleshwaram">Malleshwaram (560003)</button>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:0.5rem;">
+          <button type="button" class="btn btn-outline" data-close-modal="location-modal">Cancel</button>
+          <button type="button" class="btn btn-success" id="modal-save-location-btn">Apply Location</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script>
+    window.MEDFIND_CONFIG = {
+      googleMapsEnabled: {{ 'true' if google_maps_enabled else 'false' }},
+      googleMapsApiKey: {{ google_maps_api_key|tojson }}
+    };
+  </script>
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

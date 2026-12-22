@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Customer Dashboard — MedFind{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="dashboard-shell">
+  <div class="container">
+    <div class="dash-header">
+      <div>
+        <h1>Welcome, {{ current_user.full_name }}</h1>
+        <p>Search medicines, inspect nearby registered pharmacies, and manage your profile.</p>
+      </div>
+      <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+        <a href="{{ url_for('medicine.medicine_search_page') }}" class="btn btn-primary btn-sm">Full Medicine Finder</a>
+        <a href="{{ url_for('pharmacy.pharmacies_finder_page') }}" class="btn btn-soft-green btn-sm">Nearby Map</a>
+        <button type="button" class="btn btn-outline btn-sm" id="dash-logout-btn">Logout</button>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Account Role</div>
+        <div class="kpi-value blue" style="font-size:1.35rem; text-transform:capitalize;">{{ current_user.role }}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Saved City &amp; PIN</div>
+        <div class="kpi-value" style="font-size:1.25rem;">{{ current_user.city }} ({{ current_user.pincode }})</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Recent Searches</div>
+        <div class="kpi-value green" id="cust-history-count">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Pharmacies Near Your PIN</div>
+        <div class="kpi-value blue" id="cust-nearby-count">0</div>
+      </div>
+    </div>
+
+    <div class="grid-2" style="align-items:start;">
+      <!-- Left Column: Quick Search & Results -->
+      <div style="display:grid; gap:1.25rem;">
+        <div class="card">
+          <h2 style="margin:0 0 0.85rem; font-size:1.15rem;">Quick Medicine Search</h2>
+          <form id="cust-search-form" style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <input type="text" id="cust-search-input" class="form-control" style="flex:1;" placeholder="Search Paracetamol, Dolo 650, Cetirizine..." required>
+            <button type="submit" class="btn btn-primary">Search</button>
+          </form>
+          <div class="alert alert-warning" style="margin-top:0.9rem; margin-bottom:0.8rem; font-size:0.84rem;">
+            Please contact the pharmacy to confirm availability before visiting.
+          </div>
+          <div id="cust-search-results">
+            <p style="margin:0; font-size:0.9rem; color:var(--text-muted);">Search results will appear here.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 style="margin:0 0 0.85rem; font-size:1.15rem;">Recently Searched Medicines</h2>
+          <div id="cust-history-list">Loading search history...</div>
+        </div>
+      </div>
+
+      <!-- Right Column: Nearby Pharmacies & User Profile -->
+      <div style="display:grid; gap:1.25rem;">
+        <div class="card">
+          <div class="section-toolbar">
+            <h2 style="margin:0; font-size:1.15rem;">Nearby Registered Pharmacies</h2>
+            <a href="{{ url_for('pharmacy.pharmacies_finder_page') }}" class="btn btn-soft-blue btn-sm">Open Map</a>
+          </div>
+          <div id="cust-nearby-list">Loading nearby pharmacies...</div>
+        </div>
+
+        <div class="card">
+          <h2 style="margin:0 0 0.85rem; font-size:1.15rem;">My Profile</h2>
+          <div id="cust-profile-alert" style="display:none;"></div>
+          <form id="cust-profile-form">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="prof-name">Full Name</label>
+                <input type="text" id="prof-name" class="form-control" value="{{ current_user.full_name }}" required>
+              </div>
+              <div class="form-group">
+                <label for="prof-phone">Mobile Number</label>
+                <input type="tel" id="prof-phone" class="form-control" value="{{ current_user.phone }}" required>
+              </div>
+              <div class="form-group full">
+                <label for="prof-address">Address</label>
+                <input type="text" id="prof-address" class="form-control" value="{{ current_user.address }}" required>
+              </div>
+              <div class="form-group">
+                <label for="prof-city">City</label>
+                <input type="text" id="prof-city" class="form-control" value="{{ current_user.city }}" required>
+              </div>
+              <div class="form-group">
+                <label for="prof-pincode">PIN Code</label>
+                <input type="text" id="prof-pincode" class="form-control" value="{{ current_user.pincode }}" required>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-success btn-sm">Save Profile Changes</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  window.USER_PROFILE_LOCATION = {{ (current_user.pincode or current_user.city)|tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,312 @@
+{% extends "base.html" %}
+{% block title %}Nearby Pharmacy Finder — MedFind{% endblock %}
+
+{% block content %}
+<section class="search-workspace">
+  <div class="container">
+    <div class="card" style="margin-bottom:1.5rem;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:1rem;">
+        <div>
+          <h1 style="margin:0 0 0.25rem; font-size:1.6rem;">Nearby Registered Pharmacies</h1>
+          <p style="margin:0; color:var(--text-secondary); font-size:0.94rem;">
+            Only administrator-approved pharmacies registered on MedFind are displayed with verified inventory.
+          </p>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary btn-sm" id="nearby-gps-btn">Use My GPS Location</button>
+          <button type="button" class="btn btn-outline btn-sm" id="nearby-manual-btn">Enter City / PIN Code</button>
+        </div>
+      </div>
+
+      <div class="filter-bar" style="grid-template-columns: 1.5fr 1fr 1fr auto;">
+        <div class="form-group" style="margin:0;">
+          <label for="nearby-location-input">City, Locality, or PIN Code</label>
+          <input type="text" id="nearby-location-input" class="form-control" value="{{ initial_location }}" placeholder="e.g., Indiranagar, Koramangala, 560038">
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label for="nearby-pharmacy-q">Pharmacy Name</label>
+          <input type="text" id="nearby-pharmacy-q" class="form-control" placeholder="Search pharmacy...">
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label for="nearby-radius">Search Radius</label>
+          <select id="nearby-radius" class="form-control">
+            <option value="">All Distances</option>
+            <option value="3">Within 3 km</option>
+            <option value="5">Within 5 km</option>
+            <option value="10">Within 10 km</option>
+            <option value="25">Within 25 km</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin:0; justify-content:flex-end;">
+          <button type="button" class="btn btn-success" id="nearby-apply-btn">Find Pharmacies</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="results-split">
+      <div>
+        <div id="nearby-pharmacies-list">
+          <div class="card">Loading registered pharmacies...</div>
+        </div>
+      </div>
+
+      <div class="card map-card">
+        <div class="map-header">
+          <div>
+            <strong style="font-size:0.98rem;">Interactive Pharmacy Map</strong>
+            <div style="font-size:0.78rem; color:var(--text-muted);" id="nearby-map-subtitle">Click a marker to view details &amp; directions</div>
+          </div>
+          <button type="button" class="btn btn-soft-blue btn-sm" id="nearby-map-reset">Center Map</button>
+        </div>
+        <div id="nearby-map-banner" class="map-fallback-banner" style="display:none;"></div>
+        <div class="map-canvas-wrap" id="nearby-map-container"></div>
+        <div class="map-info-drawer" id="nearby-map-drawer">
+          <p style="margin:0; font-size:0.86rem; color:var(--text-secondary);">Select any pharmacy marker on the map or list to view stock &amp; directions.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Selected Pharmacy Stock Catalog -->
+    <div id="selected-pharmacy-panel" class="card" style="margin-top:1.75rem; display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:1rem; margin-bottom:1rem;">
+        <div>
+          <span class="badge badge-verified" style="margin-bottom:0.4rem;">Selected Registered Pharmacy</span>
+          <h2 id="detail-pharm-name" style="margin:0 0 0.25rem;"></h2>
+          <p id="detail-pharm-meta" style="margin:0; color:var(--text-secondary); font-size:0.92rem;"></p>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;" id="detail-pharm-actions"></div>
+      </div>
+
+      <div class="alert alert-warning" style="margin-bottom:1rem;">
+        Please contact the pharmacy to confirm availability before visiting.
+      </div>
+
+      <div class="section-toolbar">
+        <h3 style="margin:0; font-size:1.05rem;">Reported Medicine Inventory</h3>
+        <input type="text" id="detail-inv-filter" class="form-control" style="max-width:260px;" placeholder="Filter medicines in this store...">
+      </div>
+
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Medicine</th>
+              <th>Brand / Generic</th>
+              <th>Category</th>
+              <th>Price</th>
+              <th>Qty</th>
+              <th>Availability</th>
+              <th>Last Updated</th>
+            </tr>
+          </thead>
+          <tbody id="detail-inv-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  window.PHARMACY_PAGE_BOOT = {
+    selectedPharmacyId: {{ selected_pharmacy_id|tojson }},
+    initialLocation: {{ initial_location|tojson }}
+  };
+</script>
+<script src="{{ url_for('static', filename='js/maps.js') }}"></script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const boot = window.PHARMACY_PAGE_BOOT || {};
+  const listEl = document.getElementById("nearby-pharmacies-list");
+  const locInput = document.getElementById("nearby-location-input");
+  const qInput = document.getElementById("nearby-pharmacy-q");
+  const radiusEl = document.getElementById("nearby-radius");
+  const detailPanel = document.getElementById("selected-pharmacy-panel");
+  const invTbody = document.getElementById("detail-inv-tbody");
+  const invFilter = document.getElementById("detail-inv-filter");
+
+  let currentPharmacies = [];
+  let currentDetailInventory = [];
+  let mapInstance = null;
+
+  function renderPharmacyList(pharmacies) {
+    if (!pharmacies.length) {
+      listEl.innerHTML = `<div class="card"><p style="margin:0; color:var(--text-secondary);">No approved pharmacies matched your selected location or filter.</p></div>`;
+      return;
+    }
+    listEl.innerHTML = pharmacies.map((p) => {
+      const distBadge = p.distance_km !== null && p.distance_km !== undefined
+        ? `<span class="badge badge-verified">${p.distance_km} km away</span>`
+        : "";
+      const verifiedBadge = p.is_verified ? `<span class="badge badge-in-stock">Verified Store</span>` : "";
+      return `
+        <article class="pharmacy-result-card" data-pharmacy-id="${p.id}">
+          <div class="result-card-top">
+            <div>
+              <h3 style="margin:0 0 0.25rem; font-size:1.1rem;">${window.MedFind.escapeHtml(p.pharmacy_name)}</h3>
+              <div style="display:flex; gap:0.4rem; flex-wrap:wrap; margin-bottom:0.45rem;">
+                ${verifiedBadge} ${distBadge}
+                <span class="badge badge-unconfirmed">${p.available_medicine_count || 0} Medicines Available</span>
+              </div>
+            </div>
+            <span style="font-size:0.8rem; color:var(--text-muted);">Lic: ${window.MedFind.escapeHtml(p.registration_number)}</span>
+          </div>
+          <div class="result-meta">
+            <span><strong>Address:</strong> ${window.MedFind.escapeHtml(p.address)}, ${window.MedFind.escapeHtml(p.city)} - ${window.MedFind.escapeHtml(p.pincode)}</span>
+            <span><strong>Phone:</strong> ${window.MedFind.escapeHtml(p.phone)}</span>
+          </div>
+          <div class="result-actions">
+            <button type="button" class="btn btn-primary btn-sm view-pharm-btn" data-id="${p.id}">View Stock &amp; Map</button>
+            <button type="button" class="btn btn-soft-blue btn-sm route-pharm-btn" data-id="${p.id}">Show Route</button>
+            <a href="${window.MedFind.escapeHtml(p.google_maps_url)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Open in Google Maps</a>
+            <a href="tel:${window.MedFind.escapeHtml(p.phone)}" class="btn btn-soft-green btn-sm">Call Pharmacy</a>
+          </div>
+        </article>
+      `;
+    }).join("");
+
+    listEl.querySelectorAll(".view-pharm-btn").forEach((btn) => {
+      btn.addEventListener("click", () => selectPharmacy(Number(btn.dataset.id), false));
+    });
+    listEl.querySelectorAll(".route-pharm-btn").forEach((btn) => {
+      btn.addEventListener("click", () => selectPharmacy(Number(btn.dataset.id), true));
+    });
+  }
+
+  function renderInventoryTable(items) {
+    const q = (invFilter.value || "").trim().toLowerCase();
+    const filtered = q
+      ? items.filter((i) =>
+          (i.medicine?.medicine_name || "").toLowerCase().includes(q) ||
+          (i.medicine?.brand_name || "").toLowerCase().includes(q) ||
+          (i.medicine?.generic_name || "").toLowerCase().includes(q)
+        )
+      : items;
+
+    if (!filtered.length) {
+      invTbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">No matching medicine records at this pharmacy.</td></tr>`;
+      return;
+    }
+
+    invTbody.innerHTML = filtered.map((item) => `
+      <tr>
+        <td><strong>${window.MedFind.escapeHtml(item.medicine?.medicine_name || "")}</strong></td>
+        <td>${window.MedFind.escapeHtml(item.medicine?.brand_name || "")}<br><small style="color:var(--text-muted);">${window.MedFind.escapeHtml(item.medicine?.generic_name || "-")}</small></td>
+        <td>${window.MedFind.escapeHtml(item.medicine?.category || "")}</td>
+        <td><strong>${item.price !== null ? "&#8377;" + Number(item.price).toFixed(2) : "Not listed"}</strong></td>
+        <td>${item.quantity}</td>
+        <td><span class="badge ${window.MedFind.statusBadgeClass(item.availability_status)}">${window.MedFind.escapeHtml(item.availability_status)}</span></td>
+        <td><small>${window.MedFind.escapeHtml(item.last_updated_relative)}</small></td>
+      </tr>
+    `).join("");
+  }
+
+  async function selectPharmacy(pharmacyId, drawRoute) {
+    const saved = window.MedFind.getSavedLocation() || {};
+    const params = new URLSearchParams();
+    if (saved.lat && saved.lng) {
+      params.set("lat", saved.lat);
+      params.set("lng", saved.lng);
+    }
+    try {
+      const res = await window.MedFind.apiFetch(`/api/pharmacies/${pharmacyId}?${params.toString()}`);
+      const p = res.pharmacy;
+      currentDetailInventory = res.inventory || [];
+      detailPanel.style.display = "block";
+      document.getElementById("detail-pharm-name").textContent = p.pharmacy_name;
+      document.getElementById("detail-pharm-meta").textContent =
+        `${p.address}, ${p.city} - ${p.pincode} • Phone: ${p.phone} • License: ${p.registration_number}` +
+        (p.distance_km !== null ? ` • ${p.distance_km} km away` : "");
+
+      document.getElementById("detail-pharm-actions").innerHTML = `
+        <a href="tel:${window.MedFind.escapeHtml(p.phone)}" class="btn btn-success btn-sm">Call ${window.MedFind.escapeHtml(p.phone)}</a>
+        <a href="${window.MedFind.escapeHtml(p.google_maps_url)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Google Maps Directions</a>
+      `;
+      renderInventoryTable(currentDetailInventory);
+
+      document.querySelectorAll(".pharmacy-result-card").forEach((el) => {
+        el.classList.toggle("selected", Number(el.dataset.pharmacyId) === pharmacyId);
+      });
+
+      if (mapInstance) {
+        mapInstance.focusPharmacy(p, drawRoute);
+      }
+      if (!drawRoute) {
+        detailPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    } catch (err) {
+      window.MedFind.showToast(err.message || "Could not load pharmacy details.", "error");
+    }
+  }
+
+  async function loadNearby() {
+    const saved = window.MedFind.getSavedLocation() || {};
+    const params = new URLSearchParams();
+    const manual = locInput.value.trim();
+    if (manual) {
+      params.set("location", manual);
+    } else if (saved.lat && saved.lng) {
+      params.set("lat", saved.lat);
+      params.set("lng", saved.lng);
+    } else if (saved.manualQuery) {
+      params.set("location", saved.manualQuery);
+      locInput.value = saved.manualQuery;
+    }
+
+    if (qInput.value.trim()) params.set("q", qInput.value.trim());
+    if (radiusEl.value) params.set("radius", radiusEl.value);
+
+    try {
+      const res = await window.MedFind.apiFetch(`/api/pharmacies/nearby?${params.toString()}`);
+      currentPharmacies = res.pharmacies || [];
+      renderPharmacyList(currentPharmacies);
+
+      const center = res.center || (saved.lat && saved.lng ? { lat: saved.lat, lng: saved.lng, label: saved.label } : null);
+      if (!mapInstance && window.MedFindMaps) {
+        mapInstance = window.MedFindMaps.createMap({
+          containerId: "nearby-map-container",
+          bannerId: "nearby-map-banner",
+          drawerId: "nearby-map-drawer",
+          onSelectPharmacy: (p) => selectPharmacy(p.id, false)
+        });
+      }
+      if (mapInstance) {
+        mapInstance.setData(currentPharmacies, center);
+      }
+
+      if (boot.selectedPharmacyId) {
+        const targetId = boot.selectedPharmacyId;
+        boot.selectedPharmacyId = null;
+        selectPharmacy(targetId, false);
+      }
+    } catch (err) {
+      listEl.innerHTML = `<div class="alert alert-error">${window.MedFind.escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  document.getElementById("nearby-apply-btn").addEventListener("click", loadNearby);
+  invFilter.addEventListener("input", () => renderInventoryTable(currentDetailInventory));
+  document.getElementById("nearby-map-reset").addEventListener("click", () => {
+    if (mapInstance) mapInstance.resetView();
+  });
+
+  document.getElementById("nearby-gps-btn").addEventListener("click", () => {
+    window.MedFind.detectGpsLocation((loc) => {
+      locInput.value = "";
+      window.MedFind.showToast(`Location updated: ${loc.label}`, "success");
+      loadNearby();
+    });
+  });
+
+  document.getElementById("nearby-manual-btn").addEventListener("click", () => {
+    window.MedFind.openLocationModal((loc) => {
+      locInput.value = loc.manualQuery || loc.label;
+      loadNearby();
+    });
+  });
+
+  loadNearby();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,265 @@
+{% extends "base.html" %}
+{% block title %}MedFind — Find Medicines Without Visiting Multiple Pharmacies{% endblock %}
+
+{% block content %}
+<!-- 1. Hero Section -->
+<section class="hero">
+  <div class="container hero-grid">
+    <div>
+      <div class="hero-eyebrow">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+          <polyline points="22 4 12 14.01 9 11.01"/>
+        </svg>
+        Verified Pharmacy-Reported Inventory Platform
+      </div>
+      <h1>Find Your Medicines Without Visiting Multiple Pharmacies.</h1>
+      <p class="hero-subtitle">
+        Search medicines by name, brand, or generic compound, check pharmacy-reported availability and prices nearby, and contact medical stores before stepping out.
+      </p>
+
+      <div class="hero-search-box">
+        <form id="hero-search-form" action="{{ url_for('medicine.medicine_search_page') }}" method="get">
+          <div class="hero-search-row">
+            <div class="search-input-wrap">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+              </svg>
+              <input
+                type="text"
+                id="hero-medicine-input"
+                name="q"
+                class="search-input"
+                placeholder="Search medicine, brand, or generic (e.g., Dolo 650, Paracetamol)..."
+                autocomplete="off"
+                required
+              >
+              <div id="hero-autocomplete" class="autocomplete-list" role="listbox"></div>
+            </div>
+            <input type="hidden" name="location" id="hero-location-hidden" value="">
+            <button type="button" class="btn btn-outline" id="hero-location-btn" title="Select Location">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+              </svg>
+              <span id="hero-location-label">Set Location</span>
+            </button>
+            <button type="submit" class="btn btn-primary btn-lg">Search</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="quick-search-chips">
+        <span>Popular searches:</span>
+        {% for q in sample_queries %}
+          <a href="{{ url_for('medicine.medicine_search_page', q=q) }}" class="chip-btn">{{ q }}</a>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div>
+      <img src="{{ url_for('static', filename='images/hero-illustration.svg') }}" alt="Healthcare pharmacy finder illustration">
+    </div>
+  </div>
+</section>
+
+<!-- 2. How It Works Section -->
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <span class="section-tag">How It Works</span>
+      <h2>Four Simple Steps to Locate Your Medicine</h2>
+      <p>Save hours of calling and driving around town by checking local pharmacy stock in one place.</p>
+    </div>
+
+    <div class="grid-4">
+      <article class="card card-hover">
+        <div class="step-badge">1</div>
+        <h3>Search for a Medicine</h3>
+        <p style="color:var(--text-secondary); margin:0;">
+          Enter any medicine name, brand, generic salt, or category with instant autocomplete suggestions.
+        </p>
+      </article>
+      <article class="card card-hover">
+        <div class="step-badge">2</div>
+        <h3>Check Nearby Stock</h3>
+        <p style="color:var(--text-secondary); margin:0;">
+          View pharmacy-reported stock levels, last updated timestamps, and clear availability badges.
+        </p>
+      </article>
+      <article class="card card-hover">
+        <div class="step-badge">3</div>
+        <h3>Compare Pharmacies</h3>
+        <p style="color:var(--text-secondary); margin:0;">
+          Sort and filter registered pharmacies by nearest distance, stock status, and listed price.
+        </p>
+      </article>
+      <article class="card card-hover">
+        <div class="step-badge">4</div>
+        <h3>Contact &amp; Visit</h3>
+        <p style="color:var(--text-secondary); margin:0;">
+          Call the pharmacy to confirm availability and launch map directions right to the storefront.
+        </p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- 3. Features Section -->
+<section class="section section-white">
+  <div class="container">
+    <div class="section-header">
+      <span class="section-tag">Platform Capabilities</span>
+      <h2>Built for Reliability, Clarity &amp; Real Local Impact</h2>
+      <p>Designed around verified pharmacy records and transparent availability reporting.</p>
+    </div>
+
+    <div class="grid-3">
+      <div class="card card-hover">
+        <div class="feature-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+          </svg>
+        </div>
+        <h3>Smart Medicine Search</h3>
+        <p style="color:var(--text-secondary); margin:0;">
+          Case-insensitive partial matching across brand names, generic molecules, and therapeutic categories.
+        </p>
+      </div>
+
+      <div class="card card-hover">
+        <div class="feature-icon green">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 12l2 2 4-4"/><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/>
+          </svg>
+        </div>
+        <h3>Reported Stock Availability</h3>
+        <p style="color:var(--text-secondary); margin:0;">
+          Displays In Stock, Low Stock, Out of Stock, or Availability Not Confirmed based on pharmacy updates and freshness.
+        </p>
+      </div>
+
+      <div class="card card-hover">
+        <div class="feature-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+          </svg>
+        </div>
+        <h3>Nearby Pharmacy Finder</h3>
+        <p style="color:var(--text-secondary); margin:0;">
+          Find administrator-approved pharmacies near your GPS coordinates or manually entered city, locality, or PIN code.
+        </p>
+      </div>
+
+      <div class="card card-hover">
+        <div class="feature-icon green">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>
+          </svg>
+        </div>
+        <h3>Direct Pharmacy Contact</h3>
+        <p style="color:var(--text-secondary); margin:0;">
+          Instant phone numbers and store addresses so you can call ahead and reserve or verify stock before visiting.
+        </p>
+      </div>
+
+      <div class="card card-hover">
+        <div class="feature-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+          </svg>
+        </div>
+        <h3>Transparent Price Info</h3>
+        <p style="color:var(--text-secondary); margin:0;">
+          Compare pharmacy-supplied medicine prices side-by-side and sort results from lowest price or closest store.
+        </p>
+      </div>
+
+      <div class="card card-hover">
+        <div class="feature-icon green">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="3 11 22 2 13 21 11 13 3 11"/>
+          </svg>
+        </div>
+        <h3>Map-Based Navigation</h3>
+        <p style="color:var(--text-secondary); margin:0;">
+          Interactive pharmacy markers, distance computation, and one-click Google Maps turn-by-turn directions.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. Live Database Statistics Section -->
+<section class="stats-band" aria-label="Platform Statistics">
+  <div class="container">
+    <div style="text-align:center; margin-bottom:2rem;">
+      <h2 style="margin:0 0 0.4rem; font-size:1.85rem;">Live Platform Coverage</h2>
+      <p style="margin:0; opacity:0.9;">Calculated directly from registered and verified database records.</p>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-number" id="stat-pharmacies">{{ stats.registered_pharmacies }}</div>
+        <div class="stat-label">Registered Approved Pharmacies</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number" id="stat-medicines">{{ stats.medicines_listed }}</div>
+        <div class="stat-label">Medicines Listed in Catalog</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number" id="stat-locations">{{ stats.locations_covered }}</div>
+        <div class="stat-label">PIN Locations Covered</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Pharmacy Onboarding CTA -->
+<section class="section">
+  <div class="container">
+    <div class="card" style="background: linear-gradient(135deg, #f0f9ff 0%, #ecfdf5 100%); display:flex; justify-content:space-between; align-items:center; gap:1.5rem; flex-wrap:wrap; padding:2rem 2.25rem;">
+      <div style="max-width:650px;">
+        <h2 style="margin:0 0 0.5rem;">Manage a Licensed Pharmacy?</h2>
+        <p style="margin:0; color:var(--text-secondary);">
+          Register your store on MedFind, verify your pharmacy license, and keep nearby patients informed of your available medicines, quantities, and prices.
+        </p>
+      </div>
+      <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+        <a href="{{ url_for('auth.register_page', type='pharmacy') }}" class="btn btn-success btn-lg">Register Pharmacy</a>
+        <a href="{{ url_for('pharmacy.pharmacies_finder_page') }}" class="btn btn-outline btn-lg">Explore Map</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const input = document.getElementById("hero-medicine-input");
+  const list = document.getElementById("hero-autocomplete");
+  const locBtn = document.getElementById("hero-location-btn");
+  const locLabel = document.getElementById("hero-location-label");
+  const locHidden = document.getElementById("hero-location-hidden");
+
+  if (window.MedFind && input && list) {
+    window.MedFind.attachAutocomplete(input, list, (med) => {
+      input.value = med.medicine_name;
+      document.getElementById("hero-search-form").submit();
+    });
+
+    const saved = window.MedFind.getSavedLocation();
+    if (saved && saved.label) {
+      locLabel.textContent = saved.label;
+      locHidden.value = saved.manualQuery || saved.label;
+    }
+
+    locBtn.addEventListener("click", () => {
+      window.MedFind.openLocationModal((loc) => {
+        locLabel.textContent = loc.label;
+        locHidden.value = loc.manualQuery || loc.label;
+      });
+    });
+  }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,299 @@
+{% extends "base.html" %}
+{% block title %}Administrator Dashboard — MedFind{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="dashboard-shell">
+  <div class="container">
+    <div class="dash-header">
+      <div>
+        <h1>MedFind Administrator Console</h1>
+        <p>Approve pharmacy registrations, verify licenses, manage user accounts, and maintain the medicine catalog.</p>
+      </div>
+      <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary btn-sm" id="admin-add-med-btn">+ Add Catalog Medicine</button>
+        <button type="button" class="btn btn-outline btn-sm" id="admin-refresh-btn">Refresh Analytics</button>
+      </div>
+    </div>
+
+    <!-- Analytics KPI Cards -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Total Users</div>
+        <div class="kpi-value blue" id="adm-kpi-users">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Pharmacies</div>
+        <div class="kpi-value green" id="adm-kpi-pharmacies">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Pending Pharmacy Approvals</div>
+        <div class="kpi-value amber" id="adm-kpi-pending">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Catalog Medicines</div>
+        <div class="kpi-value blue" id="adm-kpi-medicines">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Stock Records</div>
+        <div class="kpi-value" id="adm-kpi-stock">0</div>
+      </div>
+    </div>
+
+    <!-- Analytics Charts -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <h3>Stock Availability Breakdown</h3>
+        <div class="chart-box"><canvas id="chart-stock-status"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>Pharmacy Approval Status</h3>
+        <div class="chart-box"><canvas id="chart-pharmacy-status"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>Medicines by Category</h3>
+        <div class="chart-box"><canvas id="chart-med-categories"></canvas></div>
+      </div>
+    </div>
+
+    <div class="dash-tabs">
+      <button type="button" class="dash-tab-btn active" data-dash-tab="adm-pharmacies-panel">Pharmacy Management &amp; Approvals</button>
+      <button type="button" class="dash-tab-btn" data-dash-tab="adm-users-panel">User Management</button>
+      <button type="button" class="dash-tab-btn" data-dash-tab="adm-medicines-panel">Medicine Catalog</button>
+      <button type="button" class="dash-tab-btn" data-dash-tab="adm-inventory-panel">All Pharmacy Inventory</button>
+      <button type="button" class="dash-tab-btn" data-dash-tab="adm-logs-panel">Approval Audit Logs</button>
+    </div>
+
+    <!-- Tab 1: Pharmacies -->
+    <div class="dash-panel active" id="adm-pharmacies-panel">
+      <div class="card">
+        <div class="section-toolbar">
+          <h2 style="margin:0; font-size:1.12rem;">Registered Pharmacies</h2>
+          <select id="adm-pharm-filter" class="form-control" style="max-width:220px;">
+            <option value="">All Approval Statuses</option>
+            <option value="pending">Pending Approval</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+          </select>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Pharmacy</th>
+                <th>Owner &amp; Contact</th>
+                <th>City / PIN</th>
+                <th>License No.</th>
+                <th>Status</th>
+                <th>Verified</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="adm-pharmacies-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 2: Users -->
+    <div class="dash-panel" id="adm-users-panel">
+      <div class="card">
+        <div class="section-toolbar">
+          <h2 style="margin:0; font-size:1.12rem;">Registered Users</h2>
+          <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <select id="adm-user-role-filter" class="form-control" style="max-width:170px;">
+              <option value="">All Roles</option>
+              <option value="customer">Customers</option>
+              <option value="pharmacy">Pharmacy Owners</option>
+              <option value="admin">Admins</option>
+            </select>
+            <input type="text" id="adm-user-q" class="form-control" style="max-width:220px;" placeholder="Search name/email...">
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Email &amp; Phone</th>
+                <th>Location</th>
+                <th>Role</th>
+                <th>Account Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="adm-users-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 3: Medicines -->
+    <div class="dash-panel" id="adm-medicines-panel">
+      <div class="card">
+        <div class="section-toolbar">
+          <h2 style="margin:0; font-size:1.12rem;">Medicine Catalog</h2>
+          <button type="button" class="btn btn-primary btn-sm" id="adm-add-med-inline">+ Add Medicine</button>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Medicine Name</th>
+                <th>Brand</th>
+                <th>Generic Name</th>
+                <th>Category</th>
+                <th>Stock Listings</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="adm-medicines-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 4: Inventory Overview -->
+    <div class="dash-panel" id="adm-inventory-panel">
+      <div class="card">
+        <h2 style="margin:0 0 0.85rem; font-size:1.12rem;">Platform Inventory Records</h2>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Pharmacy</th>
+                <th>Medicine</th>
+                <th>Quantity</th>
+                <th>Price</th>
+                <th>Status</th>
+                <th>Last Updated</th>
+              </tr>
+            </thead>
+            <tbody id="adm-inventory-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 5: Approval Logs -->
+    <div class="dash-panel" id="adm-logs-panel">
+      <div class="card">
+        <h2 style="margin:0 0 0.85rem; font-size:1.12rem;">Pharmacy Approval &amp; Verification Audit Logs</h2>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Pharmacy</th>
+                <th>Action</th>
+                <th>Admin</th>
+                <th>Remarks</th>
+                <th>Timestamp</th>
+              </tr>
+            </thead>
+            <tbody id="adm-logs-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Admin Medicine Modal -->
+<div class="modal-backdrop" id="adm-med-modal" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3 id="adm-med-modal-title">Add Medicine</h3>
+      <button type="button" class="modal-close" data-close-modal="adm-med-modal">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form id="adm-med-form">
+        <input type="hidden" id="adm-med-id" value="">
+        <div class="form-group">
+          <label for="adm-med-name">Medicine Name *</label>
+          <input type="text" id="adm-med-name" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label for="adm-med-brand">Brand Name *</label>
+          <input type="text" id="adm-med-brand" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label for="adm-med-generic">Generic Name</label>
+          <input type="text" id="adm-med-generic" class="form-control">
+        </div>
+        <div class="form-group">
+          <label for="adm-med-cat">Category *</label>
+          <input type="text" id="adm-med-cat" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label for="adm-med-desc">Description *</label>
+          <textarea id="adm-med-desc" class="form-control" rows="3" required></textarea>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:0.5rem;">
+          <button type="button" class="btn btn-outline" data-close-modal="adm-med-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Medicine</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Admin Edit Pharmacy Modal -->
+<div class="modal-backdrop" id="adm-pharm-modal" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3>Edit &amp; Verify Pharmacy</h3>
+      <button type="button" class="modal-close" data-close-modal="adm-pharm-modal">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form id="adm-pharm-form">
+        <input type="hidden" id="adm-pharm-id" value="">
+        <div class="form-group">
+          <label for="adm-p-name">Pharmacy Name *</label>
+          <input type="text" id="adm-p-name" class="form-control" required>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="adm-p-phone">Phone *</label>
+            <input type="text" id="adm-p-phone" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label for="adm-p-reg">Registration / License No. *</label>
+            <input type="text" id="adm-p-reg" class="form-control" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="adm-p-address">Address *</label>
+          <input type="text" id="adm-p-address" class="form-control" required>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="adm-p-city">City *</label>
+            <input type="text" id="adm-p-city" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label for="adm-p-pin">PIN Code *</label>
+            <input type="text" id="adm-p-pin" class="form-control" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label style="display:flex; align-items:center; gap:0.5rem; cursor:pointer;">
+            <input type="checkbox" id="adm-p-verified">
+            Mark Pharmacy License &amp; Address as Verified
+          </label>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:0.5rem;">
+          <button type="button" class="btn btn-outline" data-close-modal="adm-pharm-modal">Cancel</button>
+          <button type="submit" class="btn btn-success">Update Pharmacy</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

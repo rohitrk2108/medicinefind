@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Login — MedFind{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="card">
+    <div style="text-align:center; margin-bottom:1.5rem;">
+      <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="MedFind" style="width:48px; height:48px; margin:0 auto 0.65rem;">
+      <h1 style="margin:0 0 0.3rem; font-size:1.6rem;">Sign In to MedFind</h1>
+      <p style="margin:0; color:var(--text-secondary); font-size:0.94rem;">Access your Customer, Pharmacy, or Administrator portal.</p>
+    </div>
+
+    {% if request.args.get('registered') == '1' %}
+      <div class="alert alert-success">
+        {% if request.args.get('role') == 'pharmacy' %}
+          Pharmacy registration submitted! Your application is pending administrator approval. Sign in below to check your status.
+        {% else %}
+          Registration successful! Please sign in with your email and password.
+        {% endif %}
+      </div>
+    {% endif %}
+
+    <div id="login-alert" style="display:none;"></div>
+
+    <form id="login-form" novalidate>
+      <input type="hidden" id="login-next" value="{{ request.args.get('next', '') }}">
+      <div class="form-group">
+        <label for="login-email">Email Address</label>
+        <input type="email" id="login-email" class="form-control" placeholder="name@example.com" required>
+      </div>
+      <div class="form-group">
+        <label for="login-password">Password</label>
+        <div style="position:relative;">
+          <input type="password" id="login-password" class="form-control" placeholder="Enter your password" required style="padding-right:4.5rem;">
+          <button type="button" id="toggle-pwd-btn" class="chip-btn" style="position:absolute; right:8px; top:50%; transform:translateY(-50%);">Show</button>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%; margin-top:0.5rem;" id="login-submit-btn">
+        Sign In
+      </button>
+    </form>
+
+    <p style="text-align:center; margin:1.25rem 0 0; font-size:0.9rem; color:var(--text-secondary);">
+      New to MedFind? <a href="{{ url_for('auth.register_page') }}">Create an account</a>
+    </p>
+  </div>
+
+  <!-- Demo Credentials Helper -->
+  <div class="card" style="margin-top:1.25rem; background:#f8fafc;">
+    <h3 style="margin:0 0 0.4rem; font-size:0.98rem;">Demonstration Sample Accounts</h3>
+    <p style="margin:0 0 0.85rem; font-size:0.84rem; color:var(--text-secondary);">
+      Click any demo account below to autofill login credentials for testing:
+    </p>
+    <div style="display:grid; gap:0.55rem;">
+      <button type="button" class="btn btn-outline btn-sm demo-fill-btn" data-email="aarav.sharma@medfind.demo" data-pwd="Customer@123" style="justify-content:space-between;">
+        <span><strong>Customer Demo:</strong> aarav.sharma@medfind.demo</span>
+        <span class="badge badge-verified">Customer</span>
+      </button>
+      <button type="button" class="btn btn-outline btn-sm demo-fill-btn" data-email="apollo.indiranagar@medfind.demo" data-pwd="Pharmacy@123" style="justify-content:space-between;">
+        <span><strong>Pharmacy Demo (Approved):</strong> apollo.indiranagar@medfind.demo</span>
+        <span class="badge badge-in-stock">Approved</span>
+      </button>
+      <button type="button" class="btn btn-outline btn-sm demo-fill-btn" data-email="careplus.hsr@medfind.demo" data-pwd="Pharmacy@123" style="justify-content:space-between;">
+        <span><strong>Pharmacy Demo (Pending):</strong> careplus.hsr@medfind.demo</span>
+        <span class="badge badge-pending">Pending</span>
+      </button>
+      <button type="button" class="btn btn-outline btn-sm demo-fill-btn" data-email="admin@medfind.demo" data-pwd="Admin@123" style="justify-content:space-between;">
+        <span><strong>Admin Demo:</strong> admin@medfind.demo</span>
+        <span class="badge badge-unconfirmed">Admin</span>
+      </button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const form = document.getElementById("login-form");
+  const emailEl = document.getElementById("login-email");
+  const pwdEl = document.getElementById("login-password");
+  const nextEl = document.getElementById("login-next");
+  const alertBox = document.getElementById("login-alert");
+  const submitBtn = document.getElementById("login-submit-btn");
+  const toggleBtn = document.getElementById("toggle-pwd-btn");
+
+  toggleBtn.addEventListener("click", () => {
+    const isPwd = pwdEl.type === "password";
+    pwdEl.type = isPwd ? "text" : "password";
+    toggleBtn.textContent = isPwd ? "Hide" : "Show";
+  });
+
+  document.querySelectorAll(".demo-fill-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      emailEl.value = btn.dataset.email;
+      pwdEl.value = btn.dataset.pwd;
+      window.MedFind.showToast("Demo credentials filled. Click Sign In.");
+    });
+  });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    alertBox.style.display = "none";
+
+    const email = emailEl.value.trim();
+    const password = pwdEl.value;
+    if (!email || !password) {
+      alertBox.className = "alert alert-error";
+      alertBox.textContent = "Please enter both email address and password.";
+      alertBox.style.display = "flex";
+      return;
+    }
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Signing in...";
+    try {
+      const res = await window.MedFind.apiFetch("/api/login", {
+        method: "POST",
+        body: JSON.stringify({
+          email,
+          password,
+          next: nextEl.value
+        })
+      });
+      if (res.csrf_token) {
+        window.MedFind.setCsrfToken(res.csrf_token);
+      }
+      alertBox.className = "alert alert-success";
+      alertBox.textContent = res.message || "Signed in! Redirecting...";
+      alertBox.style.display = "flex";
+      window.location.href = res.redirect_url || "/";
+    } catch (err) {
+      alertBox.className = "alert alert-error";
+      alertBox.textContent = err.message || "Login failed.";
+      alertBox.style.display = "flex";
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Sign In";
+    }
+  });
+});
+</script>
+{% endblock %}

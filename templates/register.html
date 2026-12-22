@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% block title %}Register — MedFind{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper wide">
+  <div class="card">
+    <div style="text-align:center; margin-bottom:1.25rem;">
+      <h1 style="margin:0 0 0.3rem; font-size:1.65rem;">Create Your MedFind Account</h1>
+      <p style="margin:0; color:var(--text-secondary); font-size:0.94rem;">
+        Register as a Customer to find medicines nearby, or as a Pharmacy Partner to publish your stock.
+      </p>
+    </div>
+
+    <div class="tab-switcher" role="tablist">
+      <button type="button" class="tab-btn {% if initial_type != 'pharmacy' %}active{% endif %}" data-role-tab="customer">Customer Registration</button>
+      <button type="button" class="tab-btn {% if initial_type == 'pharmacy' %}active{% endif %}" data-role-tab="pharmacy">Pharmacy Registration</button>
+    </div>
+
+    <div id="register-alert" style="display:none;"></div>
+
+    <form id="register-form" novalidate>
+      <input type="hidden" id="reg-role" value="{{ initial_type }}">
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="reg-full-name" id="label-full-name">{% if initial_type == 'pharmacy' %}Owner Full Name{% else %}Full Name{% endif %} *</label>
+          <input type="text" id="reg-full-name" class="form-control" placeholder="e.g., Aarav Sharma" required>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-email">Email Address *</label>
+          <input type="email" id="reg-email" class="form-control" placeholder="you@example.com" required>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-phone">Mobile / Phone Number *</label>
+          <input type="tel" id="reg-phone" class="form-control" placeholder="e.g., 9880123456" required>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-city">City *</label>
+          <input type="text" id="reg-city" class="form-control" placeholder="e.g., Bengaluru" required>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-address">Full Street Address *</label>
+          <input type="text" id="reg-address" class="form-control" placeholder="Street, Locality, Landmark" required>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-pincode">PIN Code *</label>
+          <input type="text" id="reg-pincode" class="form-control" placeholder="e.g., 560038" required>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-password">Password * (min 8 characters)</label>
+          <input type="password" id="reg-password" class="form-control" placeholder="Create a strong password" required>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-confirm-password">Confirm Password *</label>
+          <input type="password" id="reg-confirm-password" class="form-control" placeholder="Re-enter password" required>
+        </div>
+      </div>
+
+      <!-- Pharmacy-specific fields -->
+      <div id="pharmacy-fields" style="{% if initial_type != 'pharmacy' %}display:none;{% endif %} margin-top:0.75rem; padding-top:1rem; border-top:1px solid var(--border-subtle);">
+        <h3 style="margin:0 0 0.8rem; font-size:1.05rem; color:var(--green-700);">Pharmacy Store &amp; License Details</h3>
+        <div class="alert alert-info">
+          New pharmacy registrations undergo administrator verification before appearing in public search results.
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="reg-pharmacy-name">Pharmacy Store Name *</label>
+            <input type="text" id="reg-pharmacy-name" class="form-control" placeholder="e.g., HealthFirst Medicals">
+          </div>
+
+          <div class="form-group">
+            <label for="reg-license">Pharmacy Registration / License No. *</label>
+            <input type="text" id="reg-license" class="form-control" placeholder="e.g., KA-BLR-2026-8841">
+          </div>
+
+          <div class="form-group">
+            <label for="reg-lat">Latitude (optional — auto-estimated if blank)</label>
+            <input type="text" id="reg-lat" class="form-control" placeholder="e.g., 12.971600">
+          </div>
+
+          <div class="form-group">
+            <label for="reg-lng">Longitude (optional — auto-estimated if blank)</label>
+            <input type="text" id="reg-lng" class="form-control" placeholder="e.g., 77.594600">
+          </div>
+        </div>
+        <button type="button" class="btn btn-soft-blue btn-sm" id="reg-detect-coords-btn" style="margin-bottom:1rem;">
+          Detect Store Coordinates via Browser Location
+        </button>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg" style="width:100%; margin-top:0.5rem;" id="reg-submit-btn">
+        Create Account
+      </button>
+    </form>
+
+    <p style="text-align:center; margin:1.15rem 0 0; font-size:0.9rem; color:var(--text-secondary);">
+      Already registered? <a href="{{ url_for('auth.login_page') }}">Sign in here</a>
+    </p>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const roleInput = document.getElementById("reg-role");
+  const pharmBox = document.getElementById("pharmacy-fields");
+  const nameLabel = document.getElementById("label-full-name");
+  const tabBtns = document.querySelectorAll("[data-role-tab]");
+  const alertBox = document.getElementById("register-alert");
+  const submitBtn = document.getElementById("reg-submit-btn");
+
+  function setRole(role) {
+    roleInput.value = role;
+    tabBtns.forEach((b) => b.classList.toggle("active", b.dataset.roleTab === role));
+    if (role === "pharmacy") {
+      pharmBox.style.display = "block";
+      nameLabel.textContent = "Owner Full Name *";
+      submitBtn.textContent = "Submit Pharmacy Registration";
+    } else {
+      pharmBox.style.display = "none";
+      nameLabel.textContent = "Full Name *";
+      submitBtn.textContent = "Create Customer Account";
+    }
+  }
+
+  tabBtns.forEach((btn) => {
+    btn.addEventListener("click", () => setRole(btn.dataset.roleTab));
+  });
+  setRole(roleInput.value || "customer");
+
+  document.getElementById("reg-detect-coords-btn").addEventListener("click", () => {
+    if (!navigator.geolocation) {
+      window.MedFind.showToast("Geolocation is not supported in this browser.", "error");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        document.getElementById("reg-lat").value = pos.coords.latitude.toFixed(6);
+        document.getElementById("reg-lng").value = pos.coords.longitude.toFixed(6);
+        window.MedFind.showToast("Coordinates detected!", "success");
+      },
+      () => {
+        window.MedFind.showToast("Location permission denied. You can enter coordinates manually or leave blank.", "error");
+      }
+    );
+  });
+
+  document.getElementById("register-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    alertBox.style.display = "none";
+
+    const role = roleInput.value;
+    const payload = {
+      role,
+      full_name: document.getElementById("reg-full-name").value.trim(),
+      email: document.getElementById("reg-email").value.trim(),
+      phone: document.getElementById("reg-phone").value.trim(),
+      city: document.getElementById("reg-city").value.trim(),
+      address: document.getElementById("reg-address").value.trim(),
+      pincode: document.getElementById("reg-pincode").value.trim(),
+      password: document.getElementById("reg-password").value,
+      confirm_password: document.getElementById("reg-confirm-password").value
+    };
+
+    if (role === "pharmacy") {
+      payload.pharmacy_name = document.getElementById("reg-pharmacy-name").value.trim();
+      payload.registration_number = document.getElementById("reg-license").value.trim();
+      payload.latitude = document.getElementById("reg-lat").value.trim();
+      payload.longitude = document.getElementById("reg-lng").value.trim();
+    }
+
+    if (payload.password !== payload.confirm_password) {
+      alertBox.className = "alert alert-error";
+      alertBox.textContent = "Password and Confirm Password must match.";
+      alertBox.style.display = "flex";
+      return;
+    }
+
+    submitBtn.disabled = true;
+    try {
+      const res = await window.MedFind.apiFetch("/api/register", {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+      alertBox.className = "alert alert-success";
+      alertBox.textContent = res.message || "Registration successful!";
+      alertBox.style.display = "flex";
+      setTimeout(() => {
+        window.location.href = res.redirect_url || "/login?registered=1";
+      }, 900);
+    } catch (err) {
+      alertBox.className = "alert alert-error";
+      alertBox.textContent = err.message || "Please review your registration details.";
+      alertBox.style.display = "flex";
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+});
+</script>
+{% endblock %}

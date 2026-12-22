@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}Find Medicines &amp; Availability — MedFind{% endblock %}
+
+{% block content %}
+<section class="search-workspace">
+  <div class="container">
+    <div class="card" style="margin-bottom:1.5rem;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:1rem; margin-bottom:1rem;">
+        <div>
+          <h1 style="margin:0 0 0.25rem; font-size:1.6rem;">Medicine Search &amp; Pharmacy Stock Availability</h1>
+          <p style="margin:0; color:var(--text-secondary); font-size:0.94rem;">
+            Search by medicine name, brand, generic compound, or category across verified pharmacies.
+          </p>
+        </div>
+        <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+          <span class="badge badge-verified" id="active-location-badge">Location: Not set</span>
+          <button type="button" class="btn btn-outline btn-sm" id="search-location-btn">Change Location / GPS</button>
+        </div>
+      </div>
+
+      <form id="medicine-search-form" autocomplete="off">
+        <div class="hero-search-row">
+          <div class="search-input-wrap">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+            </svg>
+            <input
+              type="text"
+              id="med-search-input"
+              class="search-input"
+              value="{{ initial_query }}"
+              placeholder="Type medicine, brand, or generic name (e.g., Dolo 650, Paracetamol, Cetirizine, Amoxicillin)..."
+            >
+            <div id="med-autocomplete" class="autocomplete-list" role="listbox"></div>
+          </div>
+          <button type="submit" class="btn btn-primary">Find Stock</button>
+        </div>
+
+        <div class="filter-bar">
+          <div class="form-group" style="margin:0;">
+            <label for="filter-sort">Sort Results By</label>
+            <select id="filter-sort" class="form-control">
+              <option value="nearest">Nearest Pharmacy</option>
+              <option value="availability">Medicine Availability</option>
+              <option value="price">Price (Low to High)</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label for="filter-availability">Availability Status</label>
+            <select id="filter-availability" class="form-control">
+              <option value="all">All Statuses</option>
+              <option value="available_only">Available Only (In/Low Stock)</option>
+              <option value="In Stock">In Stock (&gt;10)</option>
+              <option value="Low Stock">Low Stock (1-10)</option>
+              <option value="Out of Stock">Out of Stock (0)</option>
+              <option value="Availability Not Confirmed">Availability Not Confirmed</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label for="filter-distance">Max Distance</label>
+            <select id="filter-distance" class="form-control">
+              <option value="">Any Distance</option>
+              <option value="3">Within 3 km</option>
+              <option value="5">Within 5 km</option>
+              <option value="10">Within 10 km</option>
+              <option value="25">Within 25 km</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label for="filter-max-price">Max Price (&#8377;)</label>
+            <input type="number" min="0" step="0.5" id="filter-max-price" class="form-control" placeholder="Any price">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label for="filter-pharmacy-name">Pharmacy Name</label>
+            <input type="text" id="filter-pharmacy-name" class="form-control" placeholder="Filter by store...">
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <div class="alert alert-warning" id="confirm-notice-banner">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;">
+        <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+      </svg>
+      <div>
+        <strong>Important Notice:</strong> Please contact the pharmacy to confirm availability before visiting. Stock levels reflect pharmacy-reported updates and are not clinical or prescription advice.
+      </div>
+    </div>
+
+    <div id="matched-medicines-summary" style="margin-bottom:1.25rem;"></div>
+
+    <div class="results-split">
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+          <h2 style="margin:0; font-size:1.15rem;" id="results-heading">Search Results</h2>
+          <span style="font-size:0.88rem; color:var(--text-muted);" id="results-count"></span>
+        </div>
+        <div id="pharmacy-results-list">
+          <div class="card">
+            <p style="margin:0; color:var(--text-secondary);">Enter a medicine name above or click one of our common catalog searches to check nearby pharmacy stock.</p>
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-top:0.85rem;">
+              <button type="button" class="chip-btn quick-med-btn" data-q="Dolo 650">Dolo 650</button>
+              <button type="button" class="chip-btn quick-med-btn" data-q="Paracetamol">Paracetamol</button>
+              <button type="button" class="chip-btn quick-med-btn" data-q="Cetirizine">Cetirizine</button>
+              <button type="button" class="chip-btn quick-med-btn" data-q="Amoxicillin">Amoxicillin</button>
+              <button type="button" class="chip-btn quick-med-btn" data-q="Insulin Glargine">Insulin Glargine (Unavailable Demo)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Map Card -->
+      <div class="card map-card">
+        <div class="map-header">
+          <div>
+            <strong style="font-size:0.98rem;">Pharmacy Location Map</strong>
+            <div style="font-size:0.78rem; color:var(--text-muted);" id="map-subtitle">Showing matching pharmacies</div>
+          </div>
+          <button type="button" class="btn btn-soft-blue btn-sm" id="map-recenter-btn">Reset View</button>
+        </div>
+        <div id="map-mode-banner" class="map-fallback-banner" style="display:none;"></div>
+        <div class="map-canvas-wrap" id="search-map-container"></div>
+        <div class="map-info-drawer" id="search-map-drawer">
+          <p style="margin:0; font-size:0.86rem; color:var(--text-secondary);">Select a pharmacy card or map marker to inspect location details and directions.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  window.SEARCH_PAGE_BOOT = {
+    initialQuery: {{ initial_query|tojson }},
+    initialLocation: {{ initial_location|tojson }}
+  };
+</script>
+<script src="{{ url_for('static', filename='js/maps.js') }}"></script>
+<script src="{{ url_for('static', filename='js/medicine_search.js') }}"></script>
+{% endblock %}
